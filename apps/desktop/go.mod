@@ -2,10 +2,7 @@ module github-activity-bot/desktop
 
 go 1.27.3
 
-require (
-	github.com/egoist/mygo v0.10.0
-	github.com/yldm-tech/mygo-breeze-ui v0.22.4
-)
+require github.com/egoist/mygo v0.10.0
 
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect

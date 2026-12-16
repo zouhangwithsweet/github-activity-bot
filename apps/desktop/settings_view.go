@@ -5,10 +5,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/plugins/sfsymbols"
 	"github.com/egoist/mygo/ui"
-	"github.com/yldm-tech/mygo-breeze-ui/ui/breeze"
 )
 
 //go:embed resources/avatar.png
@@ -45,30 +43,30 @@ func (v *settingsWindow) options() mygo.WindowOptions {
 }
 
 func settingsTheme(c *ui.Context) *ui.Theme {
-	t := breeze.ThemeOf(c, breeze.PlatformOf(c), c.Theme().Dark, ui.Hex("#0076DF"))
-	t.Font = "system-ui"
-	// Keep the small path labels and placeholder text legible on grouped rows.
-	t.TextMuted = ui.Hex("#69696F")
+	// Use a slightly deeper blue under white button labels than for standalone symbols.
+	t := c.Theme().WithAccent(ui.Hex("#0076DF"))
+	t.Font, t.Radius = "system-ui", 8
+	t.Background, t.Surface = ui.Hex("#FFFFFF"), ui.Hex("#FFFFFF")
+	t.Text, t.TextMuted = ui.Hex("#1D1D1F"), ui.Hex("#69696F")
 	if t.Dark {
-		t.TextMuted = ui.Hex("#BCBCC0")
+		t.Background, t.Surface = ui.Hex("#1E1E1E"), ui.Hex("#464648")
+		t.Text, t.TextMuted = ui.Hex("#F5F5F7"), ui.Hex("#BCBCC0")
+		t.Focus = ui.Hex("#54B3FF").Alpha(.75)
 		t.Danger = ui.Hex("#FF8078")
 	}
+	t.SurfaceHover, t.SurfacePressed = t.Surface.Mix(t.Text, .05), t.Surface.Mix(t.Text, .10)
+	t.Border = t.Text.Alpha(.13)
 	if c.Preferences().HighContrast {
-		t.TextMuted, t.Focus = t.Text, t.Accent
+		t.Border, t.TextMuted, t.Focus = t.Text.Alpha(.5), t.Text, t.Accent
 	}
 	return t
-}
-
-func useGlass(c *ui.Context) bool {
-	prefs := c.Preferences()
-	return !prefs.ReduceTransparency && !prefs.HighContrast
 }
 
 func (v *settingsWindow) view(c *ui.Context) {
 	t := settingsTheme(c)
 	c.SetTheme(t)
 	sidebar := t.Background.Mix(t.Text, .06)
-	if c.Vibrancy() && useGlass(c) {
+	if c.Vibrancy() && !c.Preferences().ReduceTransparency {
 		c.Root().Background(ui.Transparent)
 		sidebar = ui.Transparent
 	}
@@ -82,7 +80,7 @@ func (v *settingsWindow) view(c *ui.Context) {
 		ui.Column(c).Width(sideWidth).Shrink(0).Background(sidebar).Children(func() {
 			v.sidebar(c, sideWidth)
 		})
-		ui.Box(c).Width(1).Shrink(0).Background(t.Text.Alpha(.1))
+		ui.Box(c).Width(1).Shrink(0).Background(t.Border)
 		for _, section := range settingsSections {
 			if section.id == v.tab {
 				v.pane(c, section, inset)
@@ -93,7 +91,7 @@ func (v *settingsWindow) view(c *ui.Context) {
 }
 
 func (v *settingsWindow) pane(c *ui.Context, section settingsSection, inset float32) {
-	top, titleSize, gap := float32(36), float32(26), float32(16)
+	top, titleSize, gap := float32(48), float32(28), float32(16)
 	if section.id == "runtime" {
 		gap = 24
 	}
@@ -101,22 +99,13 @@ func (v *settingsWindow) pane(c *ui.Context, section settingsSection, inset floa
 		top, titleSize, gap = 16, 22, 16
 	}
 	ui.Column(c).Grow(1).MinWidth(0).Background(c.Theme().Background).Children(func() {
-		ui.Row(c).Padding(top, inset+c.TitleBar().Right, 10, inset).DragWindow().Shrink(0).Children(func() {
+		ui.Row(c).Padding(top, inset+c.TitleBar().Right, 18, inset).DragWindow().Shrink(0).Children(func() {
 			ui.Text(c, section.label).FontSize(titleSize).FontWeight(700).Role(ui.RoleHeading).Level(1)
 		})
-		ui.Box(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			const edge = 12
-			ui.Scroll(c.Key(section.id)).Fill().Children(func() {
-				ui.Column(c).FillWidth().Padding(edge, inset).Gap(gap).Children(func() {
-					section.fields(v, c)
-				})
+		ui.Scroll(c.Key(section.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Padding(0, inset, 8).Gap(gap).Children(func() {
+				section.fields(v, c)
 			})
-			// Fade only the edges of the scrolling viewport. The padding keeps
-			// the first and last controls fully visible at the ends of the list.
-			if useGlass(c) {
-				ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(edge).PassThrough().Material(glass.ScrollEdge{})
-				ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(edge).PassThrough().Material(glass.ScrollEdge{Bottom: true})
-			}
 		})
 		v.footer(c, inset)
 	})
@@ -132,29 +121,26 @@ func (v *settingsWindow) sidebar(c *ui.Context, width float32) {
 		tint = t.TextMuted
 	}
 	ui.Box(c).Height(max(52, c.TitleBar().Bottom+12)).Shrink(0).DragWindow()
-	breeze.Sidebar(c.Key("sections"), &v.tab, func() {
+	ui.Sidebar(c.Key("sections"), &v.tab, func() {
 		for _, section := range settingsSections {
-			item := breeze.SidebarItem(c, section.id, nil, section.label).PaddingStart(36)
+			item := ui.SidebarItem(c, section.id, nil, section.label).
+				Height(34).Padding(0, 8, 0, 36).Radius(9)
 			if v.tab == section.id {
-				item.Background(t.Text.Alpha(.08)).TextColor(t.Text)
+				item.Background(t.Text.Alpha(.09)).TextColor(t.Text).FontWeight(600)
 			}
 			item.Children(func() {
-				sfsymbols.Symbol(c, section.symbol).Size(16).Color(tint).Absolute().Left(10).Top(8).AccessHidden(true)
+				sfsymbols.Symbol(c, section.symbol).Size(18).Color(tint).Absolute().Left(10).Top(8).AccessHidden(true)
 			})
 		}
-	}).Label("设置分类").Grow(1).Background(ui.Transparent).Padding(0, 10)
+	}).Label("设置分类").Grow(1).Background(ui.Transparent).Padding(0, 10).Gap(2)
 	ui.Box(c).Height(1).Background(t.Text.Alpha(.09))
 	ui.Row(c).AlignItems(ui.Center).Gap(6).Padding(12, 10).Shrink(0).Children(func() {
 		ui.Image(c, botAvatar).Size(36, 36).Shrink(0).AccessHidden(true)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			status := v.status
 			if width > 160 {
 				ui.Text(c, appName).FontSize(12).FontWeight(600).SingleLine()
-				status = strings.TrimPrefix(status, "Bot ")
-			} else {
-				status, _, _ = strings.Cut(status, " · ")
 			}
-			ui.Text(c, status).MaxLines(2).FontSize(12).TextColor(t.TextMuted).Tooltip(v.status)
+			ui.Text(c, v.status).SingleLine().FontSize(12).TextColor(t.TextMuted).Tooltip(v.status)
 		})
 	})
 }
@@ -170,21 +156,19 @@ func (v *settingsWindow) footer(c *ui.Context, inset float32) {
 	}
 	ui.Row(c).Padding(12, inset, 20).Gap(12).Shrink(0).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, message).Grow(1).MinWidth(0).FontSize(12).TextColor(color).Role(role).MaxLines(3).Tooltip(message)
-		save := breeze.PrimaryButton(c.Key("save"), "保存设置").Height(28).PaddingX(16).Shrink(0).
-			KeyShortcuts(ui.Cmd, ui.KeyS).Tooltip("保存设置 (⌘S)").Disabled(v.busy).OnClick(v.save)
-		if useGlass(c) {
-			tint := t.Accent
-			if !t.Dark {
-				// The white pane lightens the glass behind the button label.
-				tint = t.AccentPressed
-			}
-			save.Material(glass.Glass{Tint: tint, Interactive: !v.busy && !c.Preferences().ReduceMotion})
-		}
+		ui.PrimaryButton(c.Key("save"), "保存设置").Height(30).Padding(0, 18).Radius(15).Shrink(0).
+			FontWeight(600).KeyShortcuts(ui.Cmd, ui.KeyS).Tooltip("保存设置 (⌘S)").Disabled(v.busy).OnClick(v.save)
 	})
 }
 
 func settingsGroup(c *ui.Context, title string, fields func()) {
-	breeze.PreferencesGroup(c.Key(title), title, "", nil, fields)
+	t := c.Theme()
+	ui.Column(c.Key(title)).FillWidth().Gap(8).Children(func() {
+		ui.Text(c, title).FontSize(15).FontWeight(600).Role(ui.RoleHeading).Level(2)
+		ui.Column(c).Padding(0, 14).Background(t.Background.Mix(t.Text, .045)).Radius(12).Children(func() {
+			ui.Column(c).Gap(1).Dividers(.5, t.Border).Children(fields)
+		})
+	})
 }
 
 func (v *settingsWindow) runtimeFields(c *ui.Context) {
@@ -205,34 +189,37 @@ func (v *settingsWindow) pathField(c *ui.Context, label, symbol string, value *s
 	if height < compactHeight {
 		padding = 6
 	}
-	breeze.ContentRow(c.Key(label), "", func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			if width >= compactWidth {
-				sfsymbols.Symbol(c, symbol).Size(18).Color(t.TextMuted).AccessHidden(true)
-			}
-			ui.Column(c).MinWidth(0).Grow(1).Gap(2).Children(func() {
-				caption := ui.Text(c, label).FontWeight(500)
-				ui.Box(c).Height(22).Children(func() {
-					input := ui.TextInputBase(c, value).Fill().LabelledBy(caption).FontSize(12).
-						Placeholder(placeholder).Radius(4)
-					if input.Focused() {
-						input.Background(t.Background).Border(1, t.Accent).Padding(0, 4)
-					} else if input.Hovered() {
-						input.Background(t.Background).Border(1, t.Border)
-					}
-					if !input.Focused() && *value != "" {
-						// Keep the full path editable while showing both ends at rest.
-						input.TextColor(ui.Transparent).Tooltip(*value)
-						ui.Text(c, *value).SingleLine().TruncateMiddle().Absolute().Left(0).Right(0).
-							FixedLineHeight(22).FontSize(12).TextColor(t.TextMuted).PassThrough().AccessHidden(true)
-					}
-				})
-			})
-			breeze.Button(c, "选择…").Shrink(0).Label("选择" + label).Disabled(v.busy).OnClick(func() {
-				v.choosePath(label, value, directory)
+	ui.Row(c.Key(label)).Padding(padding, 0).Gap(12).AlignItems(ui.Center).Children(func() {
+		if width >= compactWidth {
+			sfsymbols.Symbol(c, symbol).Size(20).Color(t.TextMuted).AccessHidden(true)
+		}
+		ui.Column(c).MinWidth(0).Grow(1).Gap(2).Children(func() {
+			caption := ui.Text(c, label).FontWeight(500)
+			ui.Box(c).Height(22).Children(func() {
+				input := ui.TextInputBase(c, value).Fill().LabelledBy(caption).FontSize(12).
+					Placeholder(placeholder).Radius(4)
+				if input.Focused() {
+					input.Background(t.Surface).Border(1, t.Accent).Padding(0, 4)
+				} else if input.Hovered() {
+					input.Background(t.Surface).Border(.5, t.Border)
+				}
+				if !input.Focused() && *value != "" {
+					// Keep the full value in the editor. At rest, show both the root and the file name.
+					input.TextColor(ui.Transparent).Tooltip(*value)
+					ui.Text(c, *value).SingleLine().TruncateMiddle().Absolute().Left(0).Right(0).
+						FixedLineHeight(22).FontSize(12).TextColor(t.TextMuted).PassThrough().AccessHidden(true)
+				}
 			})
 		})
-	}).PaddingY(padding)
+		settingsButton(c, "选择…").Label("选择" + label).Disabled(v.busy).OnClick(func() {
+			v.choosePath(label, value, directory)
+		})
+	})
+}
+
+func settingsButton(c *ui.Context, label string) ui.Element {
+	return ui.Button(c, label).Height(26).Padding(0, 12).Radius(13).FontSize(12).Shrink(0).
+		Border(.5, c.Theme().Border).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .08))
 }
 
 func (v *settingsWindow) larkFields(c *ui.Context) {
@@ -256,14 +243,14 @@ func (v *settingsWindow) githubFields(c *ui.Context) {
 	settingsGroup(c, "合并", func() {
 		v.secret(c, "GitHub 合并令牌", "GH_MERGE_TOKEN")
 		settingField(c, "允许合并的仓库", &v.config.MergeAllowedRepos, "owner/repo，以逗号分隔")
-		breeze.ComboRow(c, "合并方式", "", &v.mergeMethod, []string{inheritSetting, "squash", "merge", "rebase"})
+		settingChoice(c, "合并方式", &v.mergeMethod, []string{inheritSetting, "squash", "merge", "rebase"})
 	})
 	inheritNote(c)
 }
 
 func (v *settingsWindow) alertFields(c *ui.Context) {
 	settingsGroup(c, "GitHub 轮询", func() {
-		breeze.ComboRow(c, "主动提醒", "", &v.alerts, []string{inheritSetting, "开启", "关闭"})
+		settingChoice(c, "主动提醒", &v.alerts, []string{inheritSetting, "开启", "关闭"})
 		settingField(c, "轮询间隔（秒）", &v.config.PollSeconds, "默认 120")
 		settingField(c, "跟踪 PR", &v.config.TrackedPRs, "owner/repo#123，以逗号分隔")
 		v.secret(c, "个人通知令牌", "GH_NOTIFICATIONS_TOKEN")
@@ -280,19 +267,37 @@ func inheritNote(c *ui.Context) {
 	ui.Text(c, "留空时沿用环境变量或仓库根目录的 .env 配置。").FontSize(12).TextColor(c.Theme().TextMuted)
 }
 
-// EntryRow has no placeholder. Keep the same trailing alignment while
-// explaining inherited defaults whenever a setting is empty.
-func settingField(c *ui.Context, label string, value *string, placeholder string) {
-	breeze.ContentRow(c.Key(label), "", func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			caption := ui.Text(c, label).Shrink(0)
-			input := ui.TextInputBase(c, value).LabelledBy(caption).Placeholder(placeholder).
-				PlaceholderColor(c.Theme().TextMuted).TextAlign(ui.End).Grow(1).MinWidth(0).Height(24).Radius(4)
-			if input.Hovered() || input.Focused() {
-				input.Background(c.Theme().Background).FocusRing(true)
-			}
+func settingRow(c *ui.Context, label string, controls func(ui.Element)) {
+	row := ui.Row(c.Key(label)).Gap(12).Padding(7, 0).AlignItems(ui.Center)
+	if width, _ := c.Size(); width < compactWidth {
+		row.Column().AlignItems(ui.Stretch).Gap(6)
+	}
+	row.Children(func() {
+		caption := ui.Text(c, label).MinWidth(108).Shrink(0)
+		ui.Row(c).MinWidth(0).Grow(1).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+			controls(caption)
 		})
-	}).PaddingY(7)
+	})
+}
+
+func settingsInput(c *ui.Context, caption ui.Element, value *string, placeholder string) ui.Element {
+	return ui.TextInput(c, value).LabelledBy(caption).Placeholder(placeholder).
+		Grow(1).MinWidth(0).Height(26).Padding(0, 8).Border(.5, c.Theme().Border).Radius(6)
+}
+
+func settingField(c *ui.Context, label string, value *string, placeholder string) {
+	settingRow(c, label, func(caption ui.Element) {
+		settingsInput(c, caption, value, placeholder)
+	})
+}
+
+func settingChoice(c *ui.Context, label string, value *string, options []string) {
+	settingRow(c, label, func(caption ui.Element) {
+		choice := ui.Select(c, value, options).LabelledBy(caption).Height(26).MinWidth(116).Padding(0, 10).Border(.5, c.Theme().Border)
+		if width, _ := c.Size(); width < compactWidth {
+			choice.Grow(1)
+		}
+	})
 }
 
 func (v *settingsWindow) secret(c *ui.Context, label, key string) {
@@ -303,24 +308,13 @@ func (v *settingsWindow) secret(c *ui.Context, label, key string) {
 	} else if v.stored[key] {
 		placeholder = "已存入钥匙串"
 	}
-	breeze.ContentRow(c.Key(key), "", func() {
-		row := ui.Row(c).Gap(12).AlignItems(ui.Center)
-		if width, _ := c.Size(); width < compactWidth {
-			row.Column().AlignItems(ui.Stretch).Gap(6)
+	settingRow(c, label, func(caption ui.Element) {
+		settingsInput(c, caption, value, placeholder).Password().Disabled(v.busy || v.loading)
+		settingsButton(c, "存入").Label("存入" + label).Disabled(v.busy || v.loading || strings.TrimSpace(*value) == "").
+			OnClick(func() { v.changeSecret(key, false) })
+		if v.stored[key] {
+			settingsButton(c, "移除").Label("移除" + label).Disabled(v.busy).TextColor(c.Theme().Danger).
+				OnClick(func() { v.changeSecret(key, true) })
 		}
-		row.Children(func() {
-			caption := ui.Text(c, label).MinWidth(108).Shrink(0)
-			ui.Row(c).MinWidth(0).Grow(1).Gap(8).AlignItems(ui.Center).Children(func() {
-				breeze.TextInput(c, value).LabelledBy(caption).Placeholder(placeholder).Password().
-					Grow(1).MinWidth(0).Disabled(v.busy || v.loading)
-				breeze.Button(c, "存入").Label("存入" + label).Shrink(0).
-					Disabled(v.busy || v.loading || strings.TrimSpace(*value) == "").
-					OnClick(func() { v.changeSecret(key, false) })
-				if v.stored[key] {
-					breeze.Button(c, "移除").Label("移除" + label).Shrink(0).Disabled(v.busy).
-						OnClick(func() { v.changeSecret(key, true) })
-				}
-			})
-		})
-	}).PaddingY(7)
+	})
 }
