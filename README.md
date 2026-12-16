@@ -21,6 +21,8 @@
 3. 在「设置 → 运行环境」选择仓库根目录和 Node 可执行文件，也可以点击路径直接编辑。运行 `node -p 'process.execPath'` 可查看 Node 的实际路径。如果从 Finder 启动时找不到 Codex，也可以在同一页填入 Codex 的绝对路径。
 4. 点「保存设置」或按 ⌘S。如果原 Bot 还在终端运行，先在那里按 Ctrl+C，再点菜单栏的「启动 Bot」。连接成功后菜单显示「Bot 运行中」。
 
+更新后先退出旧版菜单栏应用，再从仓库根目录运行 `open "apps/desktop/dist/darwin-$(go env GOARCH)/GitHub Activity Bot.app" --args --start-bot`，可在打开新版时启动已配置的 Bot。普通双击打开仍需手动启动。
+
 设置里的非空配置和钥匙串里的密钥优先于应用继承的环境变量。留空则依次沿用继承的环境变量和项目 `.env`。普通设置保存在 `~/Library/Application Support/GitHub Activity Bot/settings.json`，点「存入」的密钥只写入 macOS 钥匙串。关闭主动提醒时也会停用 Webhook，原配置保留。保存后下次启动或重启时生效。应用使用所选的本地 Bot 项目和运行环境。
 
 应用使用[彩色机器人图标](apps/desktop/resources/icon.png)，设置页使用它的 [128 像素缩略图](apps/desktop/resources/avatar.png)。[菜单栏图标](apps/desktop/resources/tray.svg)是单独绘制的单色版本，由 macOS 自动调整明暗。

@@ -4,7 +4,9 @@ import (
 	_ "embed"
 	"errors"
 	"log"
+	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github-activity-bot/desktop/internal/bot"
@@ -98,6 +100,8 @@ func (a *desktopApp) ready() {
 	cfg, err := a.controller.store.Load()
 	if err != nil || cfg.NodePath == "" || cfg.WorkspacePath == "" {
 		a.showSettings()
+	} else if slices.Contains(os.Args[1:], "--start-bot") {
+		a.run(false, false)
 	}
 }
 
@@ -147,6 +151,9 @@ func (a *desktopApp) refreshTray() {
 	view.hasError = a.lastErr != "" || snapshot.LastError != ""
 	if a.lastView == view {
 		return
+	}
+	if a.lastView.state != view.state {
+		log.Print(view.state)
 	}
 	a.lastView = view
 	if a.panel != nil && a.panel.status != view.state {
