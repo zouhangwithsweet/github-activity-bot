@@ -33,7 +33,8 @@ var settingsSections = []settingsSection{
 
 func (v *settingsWindow) options() mygo.WindowOptions {
 	return mygo.WindowOptions{
-		Title: appName + " 设置", Width: 760, Height: 560,
+		Title: appName + " 设置", StateKey: "settings",
+		Width: 760, Height: 560,
 		MinWidth: 440, MinHeight: 410,
 		TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: 52,
 		Vibrancy: mygo.VibrancySidebar,

@@ -24,6 +24,9 @@ func settingsPreview(t *testing.T) (*settingsWindow, *ui.Tester) {
 func TestSettingsSections(t *testing.T) {
 	v, tt := settingsPreview(t)
 	opts := v.options()
+	if opts.StateKey != "settings" {
+		t.Fatal("settings must reuse the same window state across launches")
+	}
 	if opts.TitleBarStyle != mygo.TitleBarHiddenInset || opts.HideWindowButtons || opts.Vibrancy != mygo.VibrancySidebar {
 		t.Fatal("settings should keep system controls over a translucent sidebar")
 	}
