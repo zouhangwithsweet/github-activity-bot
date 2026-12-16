@@ -43,7 +43,7 @@ type desktopApp struct {
 	pause      *mygo.MenuItem
 	restart    *mygo.MenuItem
 	detail     *mygo.MenuItem
-	panel      *mygo.Window
+	panel      *settingsWindow
 	done       chan struct{}
 
 	busy     bool
@@ -149,6 +149,10 @@ func (a *desktopApp) refreshTray() {
 		return
 	}
 	a.lastView = view
+	if a.panel != nil && a.panel.status != view.state {
+		a.panel.status = view.state
+		a.panel.window.Invalidate()
+	}
 	a.status.SetLabel(view.state)
 	a.tray.SetToolTip(appName + " · " + view.state)
 	a.start.SetLabel(view.startText)
