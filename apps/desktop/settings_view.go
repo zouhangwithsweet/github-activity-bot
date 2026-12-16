@@ -9,10 +9,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-//go:embed resources/tray.svg
-var traySVG []byte
+//go:embed resources/avatar.png
+var avatarPNG []byte
 
-var botGlyph = ui.MustParseSVG(traySVG)
+var botAvatar, _ = ui.DecodeBitmap(avatarPNG)
 
 const (
 	compactWidth  = 640
@@ -133,10 +133,8 @@ func (v *settingsWindow) sidebar(c *ui.Context, width float32) {
 		}
 	}).Label("设置分类").Grow(1).Background(ui.Transparent).Padding(0, 10).Gap(2)
 	ui.Box(c).Height(1).Background(t.Text.Alpha(.09))
-	ui.Row(c).AlignItems(ui.Center).Gap(8).Padding(14, 12).Shrink(0).Children(func() {
-		ui.Box(c).Size(32, 32).Shrink(0).Center().Radius(16).Background(t.Text.Alpha(.12)).Children(func() {
-			ui.Icon(c, botGlyph).Size(22, 22).TextColor(t.Text)
-		})
+	ui.Row(c).AlignItems(ui.Center).Gap(6).Padding(12, 10).Shrink(0).Children(func() {
+		ui.Image(c, botAvatar).Size(36, 36).Shrink(0).AccessHidden(true)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			if width > 160 {
 				ui.Text(c, appName).FontSize(12).FontWeight(600).SingleLine()

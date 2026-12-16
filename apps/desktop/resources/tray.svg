@@ -1,7 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none">
-  <path d="M12 4L12 8" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M10.4 3.6A1.6 1.6 0 1 1 13.6 3.6A1.6 1.6 0 1 1 10.4 3.6Z" fill="#000" />
-  <path d="M3 14L4 14M20 14L21 14" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M5 14C5 12.171 5 10.757 5.879 9.879C6.757 9 8.171 9 10 9L14 9C15.829 9 17.243 9 18.121 9.879C19 10.757 19 12.171 19 14L19 14C19 15.829 19 17.243 18.121 18.121C17.243 19 15.829 19 14 19L10 19C8.171 19 6.757 19 5.879 18.121C5 17.243 5 15.829 5 14Z" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M9 13L9 15M15 13L15 15" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <!-- The eyes and smile are cutouts so the menu bar can tint the entire silhouette. -->
+  <path fill="#000" fill-rule="evenodd" d="
+    M6 20C6 12 10 9 16 8C20 7.5 22.5 5 23 2C25 3.5 26 6 24.5 9
+    C28 10.5 30 14 30 20V23C30 30 25.5 33 18 33S6 30 6 23Z
+    M10.5 18A1.75 1.75 0 0 1 14 18V22.5A1.75 1.75 0 0 1 10.5 22.5Z
+    M22 18A1.75 1.75 0 0 1 25.5 18V22.5A1.75 1.75 0 0 1 22 22.5Z
+    M14.8 24.8A1 1 0 0 1 16.4 23.6Q18 25.6 19.6 23.6A1 1 0 0 1 21.2 24.8Q18 29 14.8 24.8Z"/>
+  <path fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"
+        d="M2.5 20C2.5 10.5 8.5 4.5 17 4.5M27.5 7.7C31.5 10.6 33.5 15 33.5 20"/>
+  <rect x="0" y="16" width="4.5" height="11" rx="2.25"/>
+  <rect x="31.5" y="16" width="4.5" height="11" rx="2.25"/>
 </svg>

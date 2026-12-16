@@ -23,7 +23,7 @@
 
 设置里的非空配置和钥匙串里的密钥优先于应用继承的环境变量。留空则依次沿用继承的环境变量和项目 `.env`。普通设置保存在 `~/Library/Application Support/GitHub Activity Bot/settings.json`，点「存入」的密钥只写入 macOS 钥匙串。关闭主动提醒时也会停用 Webhook，原配置保留。保存后下次启动或重启时生效。应用使用所选的本地 Bot 项目和运行环境。
 
-应用图标和菜单栏图标基于 [Kubai Icons 的 Bot 图标](https://icons.kubai.design/icons/bot/)，保留 [MIT 授权声明](apps/desktop/resources/LICENSE-KUBAI-ICONS.txt)。
+应用使用[彩色机器人图标](apps/desktop/resources/icon.png)，设置页使用它的 [128 像素缩略图](apps/desktop/resources/avatar.png)。[菜单栏图标](apps/desktop/resources/tray.svg)是单独绘制的单色版本，由 macOS 自动调整明暗。
 
 ## 本地运行
 
