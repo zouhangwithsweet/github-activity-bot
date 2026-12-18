@@ -1,18 +1,18 @@
 # GitHub Activity Bot
 
-通过 Lark 私聊查询自己创建的开放 PR 和 CI 状态。自然语言问题由 OAR 交给本机 Codex，并通过只读 GitHub 工具获取实时数据。
+通过 Slack 或 Lark 私聊查询自己创建的开放 PR 和 CI 状态。自然语言问题由 OAR 交给本机 Codex，并通过只读 GitHub 工具获取实时数据。
 
 ## 项目结构
 
 [查看架构图和实现说明](docs/architecture.md)
 
-- `apps/bot` 包含 Node Bot、GitHub 和 Lark 接入、测试以及 Drizzle 迁移。
+- `apps/bot` 包含 Node Bot、GitHub、Slack 和 Lark 接入、测试以及 Drizzle 迁移。
 - `apps/desktop` 包含 MyGo 菜单栏、设置、钥匙串和 Bot 进程管理。
-- 在仓库根目录保留 `.env`，运行 `pnpm lark`、`pnpm prs` 或 `pnpm desktop:build`。CLI 和菜单栏都从仓库根目录启动 Bot，所以相对配置路径沿用原来的解析方式。
+- 在仓库根目录保留 `.env`，运行 `pnpm bot`、`pnpm prs` 或 `pnpm desktop:build`。CLI 和菜单栏都从仓库根目录启动 Bot，所以相对配置路径沿用原来的解析方式。
 
 ## macOS 菜单栏
 
-菜单栏应用通过 MyGo 管理本机的 Bot。它显示启动和运行状态，提供启动、暂停、恢复、重启和设置。暂停会让 Node Bot 退出并保留 SQLite 数据，恢复会重新连接 Lark。
+菜单栏应用通过 MyGo 管理本机的 Bot。它显示启动和运行状态，提供启动、暂停、恢复、重启和设置。暂停会让 Node Bot 退出并保留 SQLite 数据，恢复会重新连接已配置的消息服务。
 
 使用 Git 工作区启动时，运行状态会显示启动时的提交。启动失败可在菜单栏查看脱敏后的错误，连接超过启动期限时应用会结束本次启动。
 
@@ -30,13 +30,29 @@
 ## 本地运行
 
 1. 使用 Node.js 24.11+ LTS 或 26+，运行 `pnpm install`。
-2. 将 `.env.example` 复制为 `.env`，配置 GitHub token 和 Lark 自建应用凭据。
-3. 运行 `pnpm lark`。在 Lark 开发者后台启用 Bot，订阅 `im.message.receive_v1` 并选用 WebSocket 长连接，开启收取私聊和以 Bot 身份发送消息的权限后发布。
-4. 首次私聊 Bot 时，终端会显示你的 `open_id`。填入 `LARK_OWNER_OPEN_ID` 并重启。发送「我的 PR」或「CI 失败」验证。
+2. 首次运行时将 `.env.example` 复制为 `.env`，配置 GitHub token。按下方说明接入 Slack、Lark 或两者。
+3. 运行 `pnpm bot`，也可以从菜单栏启动。旧命令 `pnpm lark` 保留，两个入口都启动所有已配置的连接。只需启动一个进程。
 
 `pnpm prs --failed` 可以单独检查 GitHub 查询。`pnpm check` 和 `pnpm test` 分别运行静态检查和测试。
 
-运行 `pnpm lark` 时，终端会按消息记录已授权的私聊问题、Bot 回复、发送结果和耗时。每条 JSON 日志带时间和原始消息 ID。
+### Slack
+
+1. 在「设置 → Slack」点击「创建 Slack 应用」，选择工作区。也可以在 [Slack 应用后台](https://api.slack.com/apps?new_app=1) 选择 **From a manifest** 并粘贴 [slack-manifest.json](slack-manifest.json)。清单已配置 [Socket Mode](https://docs.slack.dev/apis/events-api/using-socket-mode/)，无需公网消息回调地址。
+2. 选择 **Install to Workspace** 并授权。在 **OAuth & Permissions** 复制 Bot User OAuth Token（`xoxb-`），在 **Basic Information → App-Level Tokens** 生成带 `connections:write` 的 App Token（`xapp-`）。两个令牌须来自同一个应用。
+3. 在 Slack 的个人资料「更多」菜单复制本人的成员 ID。回到 Bot 设置，分别把两个令牌存入钥匙串，填入成员 ID 并保存。终端启动时填入本机 `.env` 的 `SLACK_BOT_TOKEN`、`SLACK_APP_TOKEN` 和 `SLACK_OWNER_USER_ID`。
+4. 启动或重启 Bot，在 Slack 应用的 **Messages** 页发送「我的 PR」。只接受绑定成员的消息。要启用频道，邀请 Bot 加入该频道，并填入频道 ID（`SLACK_CHANNEL_ID`）后重启。
+
+私聊可用 `/prs`、`/failed`、`/session`、`/session reset`、`/review` 和 `/merge`。也支持省略斜杠。Slack 的斜杠命令会在整个工作区注册。若已有同名命令，可在创建前从清单中删除冲突项，改发不带斜杠的命令。普通私聊文本处理较慢时显示 👀，评审截图发到摘要或当前线程下。
+
+在已配置频道里先 @ Bot。也可在带 PR 链接的消息下回复「@Bot 查一下 CI」。Bot 读取同一频道的线程首条消息作为引用，在该线程继续对话。后续本人追问不必再 @，线程中请用 `session reset` 等不带斜杠的写法。个人查询和受限结果留在私聊，合并预览及确认码只发给绑定成员。未设置频道 ID 时仅回复私聊，此时本人在频道发「@Bot /group-id」可在本地终端查看频道 ID。只需私聊可从清单移除 `message.channels`、`message.groups` 及对应的 `channels:history`、`groups:history` 权限。
+
+### Lark
+
+1. 将自建应用凭据写入 `LARK_APP_ID` 和 `LARK_APP_SECRET`。
+2. 运行 `pnpm bot`。在 Lark 开发者后台启用 Bot，订阅 `im.message.receive_v1` 并选用 WebSocket 长连接，开启收取私聊和以 Bot 身份发送消息的权限后发布。
+3. 首次私聊 Bot 时，终端会显示你的 `open_id`。填入 `LARK_OWNER_OPEN_ID` 并重启。发送「我的 PR」或「CI 失败」验证。
+
+Lark 终端日志记录已授权的私聊问题、Bot 回复、发送结果和耗时。Slack 只记录处理状态和耗时等元数据。
 
 ## OAR 问答
 
@@ -44,9 +60,9 @@
 
 纯文本和富文本都可以发 GitHub PR 链接或 `owner/repo#编号`。问具体哪项 CI 失败时，Bot 查询该 PR 最新提交的检查名称、结论和链接。问「这个 PR 改了什么」时，Codex 会按需读取改动文件和 diff 摘录。
 
-也可以在私聊转发一段消息，再引用它问「这个 PR 的 CI 为什么失败？」。Bot 会读取同一私聊里被引用的文本、富文本或合并转发，按附言查询。需要 Lark 的 `im:message:readonly` 权限。引用读不到时，把 PR 链接或 `owner/repo#编号` 放在附言里即可继续查询。
+在 Lark 可以在私聊转发一段消息，再引用它问「这个 PR 的 CI 为什么失败？」。Bot 会读取同一私聊里被引用的文本、富文本或合并转发，按附言查询。需要 Lark 的 `im:message:readonly` 权限。引用读不到时，把 PR 链接或 `owner/repo#编号` 放在附言里即可继续查询。
 
-处理较慢时，Bot 在原消息上加 `OnIt` 表情，回复就绪后移除。表情不可用时，Bot 先引用原消息回复「收到，正在处理…」。表情使用 Lark 的 `im:message.reactions:write_only` 权限。
+Lark 处理较慢时，Bot 在原消息上加 `OnIt` 表情，回复就绪后移除。表情不可用时，Bot 先引用原消息回复「收到，正在处理…」。表情使用 Lark 的 `im:message.reactions:write_only` 权限。
 
 ## PR 改动评审
 
@@ -54,11 +70,11 @@
 2. 前端改动用当前提交的 Vercel 预览截图。Bot 将 1440 × 900 和 390 × 844 的 PNG 逐张发到私聊，并指出明显的横向溢出、遮挡、错位和内容裁切。可依据 App Router 或 Pages Router 文件推断路径，每次最多截三个页面。
 3. 后端改动概括接口、数据、后台任务或配置的影响。混合改动同时提供截图与后端摘要。评审列出本次读取和实际截图的范围。
 
-截图需要 GitHub 凭据的部署读取权限、Lark 应用的 `im:resource` 图片权限，以及本机 Chromium。安装浏览器可运行 `pnpm --dir apps/bot exec playwright install chromium`。预览必须关联当前提交的成功部署，且页面可在空白浏览器会话打开。截图隔离外部域名资源。缺少预览或图片时，私聊摘要会写明原因。
+截图需要 GitHub 凭据的部署读取权限、消息应用的图片权限（Slack `files:write` 或 Lark `im:resource`），以及本机 Chromium。安装浏览器可运行 `pnpm --dir apps/bot exec playwright install chromium`。预览必须关联当前提交的成功部署，且页面可在空白浏览器会话打开。截图隔离外部域名资源。缺少预览或图片时，私聊摘要会写明原因。
 
 ## 私聊合并 PR
 
-1. 在 Lark 应用中启用消息读取权限 `im:message:readonly` 并发布。把带 PR 链接或 `owner/repo#编号` 的原消息转发到 Bot 私聊，引用它回复「帮我合并」。也可以直接发「帮我合并」和 PR 链接。
+1. Slack 可在包含 PR 链接的私聊线程中回复「帮我合并」。使用 Lark 时，在应用中启用消息读取权限 `im:message:readonly` 并发布。把带 PR 链接或 `owner/repo#编号` 的原消息转发到 Bot 私聊，引用它回复「帮我合并」。也可以直接发「帮我合并」和 PR 链接。
 2. 预览会显示唯一 PR 的目标分支、待合并提交、CI、评审和合并方式。原文没有明确 PR 或含多个 PR 时，Bot 会请你提供一个链接。
 3. 在 `.env` 设置 `GH_MERGE_REPOSITORIES` 和独立的 `GH_MERGE_TOKEN` 后重启。使用仅限这些仓库、具备 `Contents: write` 且遵循分支规则的 GitHub 凭据。合并方式默认 `squash`，可通过 `GH_MERGE_METHOD` 指定 `merge` 或 `rebase`。
 4. 核对预览后，在同一私聊发送它给出的「确认合并」指令，有效期 10 分钟。Bot 在发出请求前复核目标分支与提交。GitHub 合并接口只接受 head SHA 作为写入前置条件，目标分支以请求前的复核为准。合并队列和堆叠 PR 通过 GitHub 操作。若请求结果未知，先在 PR 页面核对状态。
@@ -76,7 +92,7 @@
 
 ## 会话记忆
 
-SQLite 默认保存在 `~/.local/state/github-activity-bot`，可通过 `LARK_MEMORY_DIR` 修改。数据按 Lark 应用和绑定账号隔离，保存 Codex 会话 ID、最近使用时间、创建原因、群线程路由和群聊可见性依据。Bot 打开会话后立即保存 ID，超时后重试和重启后追问时优先恢复原会话。确认原会话丢失或已归档时，Bot 才会替换它。
+SQLite 默认保存在 `~/.local/state/github-activity-bot`，可通过 `LARK_MEMORY_DIR` 修改。数据按消息平台、应用及绑定账号隔离，Slack 还区分工作区，保存 Codex 会话 ID、最近使用时间、创建原因、群线程路由和群聊可见性依据。Bot 打开会话后立即保存 ID，超时后重试和重启后追问时优先恢复原会话。确认原会话丢失或已归档时，Bot 才会替换它。
 
 在 Codex 会话列表里，可用「GitHub Bot · 私聊」「GitHub Bot · 群话题」「GitHub Bot · PR 评审」区分用途。私聊与每个群话题分别续接，PR 评审使用独立会话。会话正文保存在本机 Codex 历史里。
 
@@ -91,15 +107,15 @@ SQLite 默认保存在 `~/.local/state/github-activity-bot`，可通过 `LARK_ME
 
 ## GitHub 私聊提醒
 
-1. 在 `.env` 设置 `LARK_GITHUB_ALERTS=1`，使用已有 GitHub 查询凭据和绑定的 `LARK_OWNER_OPEN_ID`。默认每 120 秒轮询自己发起的开放 PR。用 `GH_TRACKED_PRS="owner/repo#123,owner/repo#456"` 可以加上要跟踪的 PR。
-2. 重启 `pnpm lark`。第一次观察每个 PR 只记录基线。之后在新提交失败或从非失败变为失败时，Bot 把提交、PR 链接和可读到的失败检查发到绑定账号的私聊。
+1. 在 `.env` 分别设置 `LARK_GITHUB_ALERTS=1` 或 `SLACK_GITHUB_ALERTS=1`。菜单栏「主动提醒」显式开启或关闭时对两端都生效。默认每 120 秒轮询自己发起的开放 PR。用 `GH_TRACKED_PRS="owner/repo#123,owner/repo#456"` 可以加上要跟踪的 PR。
+2. 重启 `pnpm bot`。第一次观察每个 PR 只记录基线。之后在新提交失败或从非失败变为失败时，Bot 把提交、PR 链接和可读到的失败检查发到绑定账号的私聊。
 3. 如需接收 GitHub 的 @、评审请求和相关评论通知，设置同一 GitHub 账号的 `GH_NOTIFICATIONS_TOKEN`，使用带 `notifications` 权限的 classic PAT。第一次读取个人通知也只建立基线，随后按 GitHub 返回的间隔轮询。
 
-提醒与状态变化一起写入本地 SQLite。重启会继续发送已入队且明确待发的提醒。发送前确认断线或 Lark 限流会按退避重试。发送结果无法确认时，队列会保留记录供核对。终端的 `github_alert.delivery` 记录提醒 ID 和发送结果。
+提醒与状态变化一起写入本地 SQLite。重启会继续发送已入队且明确待发的提醒。发送前确认断线或平台限流会按退避重试。发送结果无法确认时，队列会保留记录供核对。终端的 `github_alert.delivery` 记录提醒 ID 和发送结果。
 
 ### Star 提醒
 
-在 `.env` 选择要跟踪的范围，再重启 Bot。Star 提醒单独启用，通过绑定账号的 Lark 私聊发送。
+在 `.env` 选择要跟踪的范围，再重启 Bot。Star 提醒单独启用，通过各平台绑定账号的私聊发送。
 
 | 配置 | 跟踪范围 |
 | --- | --- |
@@ -114,7 +130,7 @@ SQLite 默认保存在 `~/.local/state/github-activity-bot`，可通过 `LARK_ME
 ## GitHub App Webhook
 
 1. 为一个测试仓库安装 GitHub App。在 App 后台订阅 Star、Fork、Pull request，以及 Checks、Workflow run 或 Commit status 中需要的事件。权限按订阅事件选择。
-2. 在 `.env` 配置 `LARK_GITHUB_ALERTS=1`、`GH_WEBHOOK_REPOSITORY=owner/repo` 和 `GH_WEBHOOK_SECRET`。重启后 Fastify 默认监听本机 `127.0.0.1:8787`，可用 `GH_WEBHOOK_PORT` 改端口。
+2. 在 `.env` 配置对应平台的主动提醒开关、`GH_WEBHOOK_REPOSITORY=owner/repo` 和 `GH_WEBHOOK_SECRET`。重启后 Fastify 默认监听本机 `127.0.0.1:8787`，可用 `GH_WEBHOOK_PORT` 改端口。
 3. 让已有的 HTTPS 反向代理将 GitHub App 的 Webhook URL 转发到 `POST /webhooks/github`，保留原始请求体和签名头。先在 GitHub 的 Recent Deliveries 检查投递，再重投同一条 delivery 验证去重。
 
 验签后的事件先入 SQLite 再返回成功。新增 star 或 fork 会进入绑定账号的私聊投递队列。PR 和 CI 事件会触发只读刷新，范围沿用当前跟踪的 PR。CI 以最新提交为准，Webhook 与轮询共用状态记录。

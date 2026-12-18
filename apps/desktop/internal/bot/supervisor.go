@@ -172,7 +172,8 @@ func (s *Supervisor) observeStartup(current *process, line string) {
 	if s.process != current || s.snapshot.State != Starting {
 		return
 	}
-	if line == readyLine && current.startupError == "" {
+	ready := line == readyLine || line == "Connected to Slack via Socket Mode." || line == "Connected to Lark and Slack."
+	if ready && current.startupError == "" {
 		current.startupTimer.Stop()
 		s.snapshot.State = Running
 	} else if detail := startupDiagnostic(line); detail != "" {
@@ -187,7 +188,7 @@ func (s *Supervisor) expireStartup(current *process) {
 		return
 	}
 	if current.startupError == "" {
-		current.startupError = "Bot 启动超时。请检查飞书连接后重试。"
+		current.startupError = "Bot 启动超时。请检查消息服务连接后重试。"
 	}
 	// At this point the child has exceeded its own connection deadline.
 	if err := syscall.Kill(-current.cmd.Process.Pid, syscall.SIGKILL); err != nil {
@@ -209,6 +210,10 @@ func startupDiagnostic(line string) string {
 		return "飞书连接已被限流。请稍后重试。"
 	case "lark unknown":
 		return "飞书连接失败。请检查网络和应用配置。"
+	case "slack invalid_configuration":
+		return "请检查 Slack 的两枚令牌、成员 ID 和可选频道 ID。"
+	case "slack unknown":
+		return "Slack 连接失败。请检查网络、令牌、成员 ID 和 Socket Mode。"
 	case "webhook EADDRINUSE":
 		return "GitHub Webhook 端口已被占用。请在设置中修改端口。"
 	case "webhook EACCES", "webhook EPERM", "webhook EADDRNOTAVAIL", "webhook unknown":
@@ -258,7 +263,7 @@ func (s *Supervisor) stop() error {
 	s.snapshot.State = Stopping
 	s.mu.Unlock()
 
-	// Send TERM to Node itself. It closes the Lark connection, flushes SQLite
+	// Send TERM to Node itself. It closes chat connections, flushes SQLite
 	// work, and disposes the Codex processes it owns.
 	err := current.cmd.Process.Signal(syscall.SIGTERM)
 	if (err == nil || errors.Is(err, os.ErrProcessDone)) && completedWithin(current.done, s.config.StopTimeout) {

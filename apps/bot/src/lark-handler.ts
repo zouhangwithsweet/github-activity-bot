@@ -1,4 +1,4 @@
-import type { NormalizedMessage } from '@larksuiteoapi/node-sdk'
+import type { ChatMessage } from './chat-channel.ts'
 import { CodexAnswerError } from './agent.ts'
 import { hasFailingChecks, type PullRequestQuery } from './github.ts'
 import type { LarkMemory } from './lark-memory.ts'
@@ -7,7 +7,7 @@ import { isLarkTextMessage, resolveLarkQuotePrompt, type GetLarkQuote } from './
 import { parsePullRequestReview, type PullRequestReviewRequest } from './pull-request-review.ts'
 
 type LarkMessage = Pick<
-  NormalizedMessage,
+  ChatMessage,
   'chatId' | 'chatType' | 'senderId' | 'rawContentType' | 'content' | 'replyToMessageId'
 >
 

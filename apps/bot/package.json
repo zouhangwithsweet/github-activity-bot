@@ -12,6 +12,8 @@
   "dependencies": {
     "@botiverse/oar": "0.136.0",
     "@larksuiteoapi/node-sdk": "1.77.0",
+    "@slack/socket-mode": "3.2.1",
+    "@slack/web-api": "8.10.0",
     "drizzle-orm": "1.0.0-rc.6",
     "fastify": "5.12.8",
     "playwright": "1.65.1"

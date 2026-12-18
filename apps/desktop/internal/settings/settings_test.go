@@ -40,6 +40,8 @@ func TestConfigPersistenceAndSecretStatus(t *testing.T) {
 		AppID:             "cli_demo",
 		OwnerOpenID:       "ou_owner",
 		TestGroupChatID:   "oc_tests",
+		SlackOwnerUserID:  "UOWNER",
+		SlackChannelID:    "CGROUP",
 		ExpectedRepos:     "Example/Bot",
 		MergeAllowedRepos: "Example/Bot",
 		MergeMethod:       "squash",
@@ -97,6 +99,8 @@ func TestConfigPersistenceAndSecretStatus(t *testing.T) {
 func TestEnvironmentUsesConfiguredValuesAndPreservesFallback(t *testing.T) {
 	store := NewStore("", fakeSecrets{
 		"LARK_APP_SECRET":   "keychain-lark",
+		"SLACK_APP_TOKEN":   "keychain-app",
+		"SLACK_BOT_TOKEN":   "keychain-bot",
 		"GH_TOKEN":          "keychain-github",
 		"GH_WEBHOOK_SECRET": "keychain-webhook",
 	})
@@ -113,6 +117,8 @@ func TestEnvironmentUsesConfiguredValuesAndPreservesFallback(t *testing.T) {
 	}
 	config := Config{
 		AppID:             "cli_new",
+		SlackOwnerUserID:  "UOWNER",
+		SlackChannelID:    "CGROUP",
 		MergeAllowedRepos: "Example/Bot",
 		CodexPath:         "/Users/test/Codex Bin/codex",
 		Alerts:            AlertsOff,
@@ -133,6 +139,11 @@ func TestEnvironmentUsesConfiguredValuesAndPreservesFallback(t *testing.T) {
 		"GH_WEBHOOK_SECRET":     "",
 		"OAR_CODEX_BIN":         "/Users/test/Codex Bin/codex",
 		"LARK_GITHUB_ALERTS":    "0",
+		"SLACK_GITHUB_ALERTS":   "0",
+		"SLACK_OWNER_USER_ID":   "UOWNER",
+		"SLACK_CHANNEL_ID":      "CGROUP",
+		"SLACK_APP_TOKEN":       "keychain-app",
+		"SLACK_BOT_TOKEN":       "keychain-bot",
 		"MARKER":                "value=with=equals",
 	}
 	if actual := environmentMap(environment); !reflect.DeepEqual(actual, expected) {
@@ -149,6 +160,9 @@ func TestEnvironmentUsesConfiguredValuesAndPreservesFallback(t *testing.T) {
 			t.Fatalf("alerts=%q produced inherited flag %q, present=%v", alerts, value, exists)
 		}
 		env := environmentMap(explicit)
+		if env["SLACK_GITHUB_ALERTS"] != value {
+			t.Fatalf("Slack alerts must respect desktop setting %s", alerts)
+		}
 		if env["GH_WEBHOOK_SECRET"] != "keychain-webhook" || env["GH_WEBHOOK_REPOSITORY"] != "Example/Events" {
 			t.Fatalf("alerts=%q did not preserve Webhook configuration", alerts)
 		}

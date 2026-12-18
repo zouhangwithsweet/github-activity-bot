@@ -1,20 +1,6 @@
-import type { NormalizedMessage } from '@larksuiteoapi/node-sdk'
+import type { ChatMessage } from './chat-channel.ts'
 import type { LarkMemory } from './lark-memory.ts'
 import { isLarkTextMessage, readableLarkText } from './lark-quote.ts'
-
-type GroupMessage = Pick<
-  NormalizedMessage,
-  | 'chatId'
-  | 'chatType'
-  | 'content'
-  | 'mentionedBot'
-  | 'messageId'
-  | 'rawContentType'
-  | 'replyToMessageId'
-  | 'rootId'
-  | 'senderId'
-  | 'threadId'
->
 
 export interface LarkGroupTurn {
   chatId: string
@@ -83,7 +69,7 @@ export function createLarkGroupRouter(options: {
   }
 
   return {
-    route(message: GroupMessage): LarkGroupTurn | undefined {
+    route(message: ChatMessage): LarkGroupTurn | undefined {
       if (
         message.chatType !== 'group' ||
         !options.ownerOpenId ||

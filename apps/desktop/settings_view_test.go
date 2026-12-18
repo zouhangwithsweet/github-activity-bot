@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,6 +71,10 @@ func TestSettingsPathEditingAtMinimumSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyDown)
+	if v.tab != "slack" {
+		t.Fatal("keyboard navigation did not reach Slack")
+	}
+	tt.Key(0, ui.KeyDown)
 	if v.tab != "github" {
 		t.Fatal("keyboard navigation did not reach GitHub")
 	}
@@ -99,5 +105,30 @@ func TestSettingsCredentialControls(t *testing.T) {
 	}
 	if b, ok := tt.AccessByRole(ui.RoleButton, "存入GitHub 读取令牌"); !ok || b.Disabled {
 		t.Fatal("a non-empty draft should enable the keychain action")
+	}
+}
+
+func TestSlackSetup(t *testing.T) {
+	v, tt := settingsPreview(t)
+	if err := tt.Click("Slack"); err != nil {
+		t.Fatal(err)
+	}
+	for _, label := range []string{"App Token", "Bot Token"} {
+		if field, ok := tt.AccessByRole(ui.RoleTextField, label); !ok || !field.Password {
+			t.Fatalf("missing masked field %s", label)
+		}
+	}
+	if button, ok := tt.AccessByRole(ui.RoleButton, "创建 Slack 应用"); !ok || button.Offscreen {
+		t.Fatal("missing Slack setup action")
+	}
+	*v.drafts["SLACK_APP_TOKEN"] = "draft-must-remain-private"
+	link, err := slackAppURL("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := url.Parse(link)
+	if err != nil || parsed.Host != "api.slack.com" || parsed.Query().Get("new_app") != "1" ||
+		!json.Valid([]byte(parsed.Query().Get("manifest_json"))) || strings.Contains(link, "draft-must-remain-private") {
+		t.Fatal("Slack setup must only include the checked-in manifest")
 	}
 }

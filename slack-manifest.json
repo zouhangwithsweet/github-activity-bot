@@ -1,0 +1,42 @@
+{
+  "display_information": {
+    "name": "GitHub Activity Bot",
+    "description": "查询 GitHub PR、检查 CI、评审改动，并在私聊中接收提醒和确认合并。",
+    "background_color": "#176a99"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "bot_user": { "display_name": "GitHub Activity Bot", "always_online": false },
+    "slash_commands": [
+      { "command": "/prs", "description": "私聊查看开放的 PR" },
+      { "command": "/failed", "description": "私聊查看 CI 失败的 PR" },
+      { "command": "/session", "description": "查看或重置私聊会话", "usage_hint": "[reset]" },
+      { "command": "/review", "description": "私聊评审 PR 和预览截图", "usage_hint": "owner/repo#123 [/path]" },
+      { "command": "/merge", "description": "私聊预览合并，须另行确认", "usage_hint": "owner/repo#123" }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "chat:write",
+        "commands",
+        "im:history",
+        "im:write",
+        "channels:history",
+        "groups:history",
+        "reactions:write",
+        "files:write"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": ["message.im", "message.channels", "message.groups"]
+    },
+    "socket_mode_enabled": true
+  }
+}

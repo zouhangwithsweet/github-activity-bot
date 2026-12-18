@@ -191,9 +191,33 @@ func TestSupervisorSubprocess(t *testing.T) {
 			}
 		}
 	}
-	fmt.Fprint(os.Stdout, "Connected to Lark")
-	fmt.Fprintln(os.Stdout, " via WebSocket.")
+	switch mode {
+	case "slack":
+		fmt.Fprintln(os.Stdout, "Connected to Slack via Socket Mode.")
+	case "both":
+		fmt.Fprintln(os.Stdout, "Connected to Lark and Slack.")
+	default:
+		fmt.Fprint(os.Stdout, "Connected to Lark")
+		fmt.Fprintln(os.Stdout, " via WebSocket.")
+	}
 	<-stop
 	fmt.Fprintf(os.Stdout, "graceful stop %d\n", os.Getpid())
 	os.Exit(0)
+}
+
+func TestSlackStartup(t *testing.T) {
+	for _, mode := range []string{"slack", "both"} {
+		t.Run(mode, func(t *testing.T) {
+			supervisor, _ := testSupervisor(t, mode, "", 2*time.Second)
+			if err := supervisor.Start(); err != nil {
+				t.Fatal(err)
+			}
+			await(t, func() bool { return supervisor.Snapshot().State == Running })
+		})
+	}
+	for _, code := range []string{"invalid_configuration", "unknown"} {
+		if !strings.Contains(startupDiagnostic(startupFailurePrefix+"slack "+code), "Slack") {
+			t.Fatalf("missing Slack diagnostic for %s", code)
+		}
+	}
 }

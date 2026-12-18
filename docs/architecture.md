@@ -1,18 +1,18 @@
 # GitHub Activity Bot 架构
 
-通过 Lark 私聊或群聊查询 GitHub PR、CI、评审和评论。MyGo 菜单栏管理本机 Node Bot，OAR 在本机启动并恢复 Codex 会话。
+通过 Slack 或 Lark 私聊或群聊查询 GitHub PR、CI、评审和评论。MyGo 菜单栏管理本机 Node Bot，OAR 在本机启动并恢复 Codex 会话。
 
 ## 整体结构
 
 ```mermaid
 flowchart TB
-    DM["Lark CLI · 私聊"]
-    GROUP["Lark 测试群<br/>主聊天 @ Bot · 话题追问"]
+    DM["Slack / Lark · 私聊"]
+    GROUP["Slack 频道 / Lark 测试群<br/>主聊天 @ Bot · 话题追问"]
     MYGO["MyGo macOS 菜单栏 · apps/desktop<br/>当前提交 · 启动期限 · 分类错误"]
     KEYCHAIN["macOS 钥匙串<br/>保存已配置机密"]
 
     subgraph Host["本机 GitHub Agent 服务 · apps/bot"]
-      CHANNEL["Lark 适配器<br/>同聊引用 · 请求超时 · 日志脱敏"]
+      CHANNEL["Slack / Lark 适配器<br/>同聊引用 · 请求超时 · 日志脱敏"]
       SESSION["会话与任务调度<br/>按私聊或群话题排队 · 查询与重置"]
       MERGE["单 PR 合并<br/>本人私聊 · 预览后确认"]
       OAR["OAR 会话接口"]
@@ -71,13 +71,17 @@ flowchart TB
 
 | 位置 | 职责 |
 | --- | --- |
-| [apps/bot](../apps/bot) | Node Bot、Lark 适配器、GitHub 查询、Codex 工具、提醒与合并流程 |
+| [apps/bot](../apps/bot) | Node Bot、Slack 与 Lark 适配器、GitHub 查询、Codex 工具、提醒与合并流程 |
 | [apps/desktop](../apps/desktop) | MyGo 菜单栏、设置、macOS 钥匙串与 Bot 进程管理 |
 | [仓库根目录](../package.json) | pnpm 工作区入口，提供 `pnpm lark`、`pnpm prs` 与 `pnpm desktop:build` |
 
-MyGo 和 CLI 都以仓库根目录为 Bot 的工作目录。桌面端优先启动 `apps/bot/src/lark.ts`，旧布局回退到 `src/lark.ts`。桌面设置和钥匙串中的非空值优先，其次为继承的环境变量，再读取根目录 `.env`。暂停会通知 Bot 退出，恢复会重新启动并连接 Lark。重启会等待旧进程退出。菜单栏显示启动时的 Git 提交，启动失败时只展示已分类的错误。飞书 HTTP 请求有期限，SDK 日志只记录允许的诊断字段。[桌面进程管理](../apps/desktop/controller.go) · [配置与凭据](../apps/desktop/internal/settings/settings.go) · [飞书网络和日志](../apps/bot/src/lark-sdk.ts)
+MyGo 和 CLI 都以仓库根目录为 Bot 的工作目录。桌面端优先启动 `apps/bot/src/lark.ts`，旧布局回退到 `src/lark.ts`。桌面设置和钥匙串中的非空值优先，其次为继承的环境变量，再读取根目录 `.env`。暂停会通知 Bot 退出，恢复会重新启动并连接已配置的消息服务。重启会等待旧进程退出。菜单栏显示启动时的 Git 提交，启动失败时只展示已分类的错误。飞书 HTTP 请求有期限，SDK 日志只记录允许的诊断字段。[桌面进程管理](../apps/desktop/controller.go) · [配置与凭据](../apps/desktop/internal/settings/settings.go) · [飞书网络和日志](../apps/bot/src/lark-sdk.ts)
 
-## Lark 对话与投递
+## Slack 与 Lark 对话投递
+
+[Slack 适配器](../apps/bot/src/slack-channel.ts) 使用 Socket Mode 和 Web API。启动时从 `auth.test` 获取工作区和 Bot 身份，用 `conversations.open` 定位绑定成员的私聊。收到事件先应答，在进程内对最近 4096 个事件或命令去重。频道回复固定在线程中，引用仅取同一频道的线程首条消息。斜杠命令限定在本人和 Bot 的私聊，频道内可使用 @ 和自然语言。
+
+[飞书适配器](../apps/bot/src/lark-channel.ts) 和 Slack 适配器共用[对话处理](../apps/bot/src/chat-runtime.ts)，分别维护会话、消息路由、合并确认和提醒队列。两端共用一个评审任务名额和 Webhook 监听端口，Webhook 事件按投递 ID 写入各自启用提醒的数据库。
 
 | 入口 | 请求处理 |
 | --- | --- |
@@ -89,7 +93,7 @@ MyGo 和 CLI 都以仓库根目录为 Bot 的工作目录。桌面端优先启�
 | 本人私聊或已有群话题里的 `/session` 与 `/session reset` | 宿主查询当前范围的会话状态，或将重置加入该范围的队列。Codex 会话 ID 只在私聊返回。 |
 | 本人在群里 @ Bot 并明确请求合并 | 预览或缺少的信息发给绑定账号的私聊，在群聊原处告知投递状态。 |
 
-Lark 适配器核对绑定账号、群聊范围和回复位置，使用消息 ID 读取同聊引用。引用内容作为上下文，操作意图来自本人消息。群聊和私聊分别排队与恢复会话。群聊原处接收普通问答和已确认公开的仓库查询结果。私有仓库、可见性未知和个人 PR 列表在群里提示改用私聊查询。[私聊路由](../apps/bot/src/lark-handler.ts) · [群聊路由](../apps/bot/src/lark-group.ts) · [群结果投递](../apps/bot/src/lark-group-work.ts)
+两端核对绑定账号、群聊范围和回复位置，使用消息 ID 读取同聊引用。引用内容作为上下文，操作意图来自本人消息。群聊和私聊分别排队与恢复会话。群聊原处接收普通问答和已确认公开的仓库查询结果。私有仓库、可见性未知和个人 PR 列表在群里提示改用私聊查询。[私聊路由](../apps/bot/src/lark-handler.ts) · [群聊路由](../apps/bot/src/lark-group.ts) · [群结果投递](../apps/bot/src/lark-group-work.ts)
 
 每个私聊或群话题复用各自的 Codex 会话。成功打开后即写入会话 ID。超时后重试优先沿用同一 ID，群话题空闲 30 分钟后释放进程并保留 ID。原会话确认丢失或已归档时进行替换。手动重置只作用于当前范围，等下一次普通问答才开启新会话。确认受限的结果标记跟随原 Codex 会话，暂时查不到可见性时，下一轮仍可重新核验。缓存中的话题锚点淘汰后可以从 SQLite 重新加载。[会话生命周期](../apps/bot/src/lark-handler.ts) · [会话存储](../apps/bot/src/lark-memory.ts)
 
@@ -114,13 +118,13 @@ PR 评审从 GitHub 部署记录选取当前 head 的成功 Vercel 预览，在�
 | Star 轮询 | 可以选当前账号 Watch 的仓库、凭据可列出的仓库或指定名单。首次读取建立基线，总数增长时在私聊发净增量和当前总数。同时使用 Webhook 时，可用 `GH_STAR_WEBHOOK=1` 将 Webhook 仓库切换为逐条推送。 |
 | GitHub App Webhook | 一个已配置仓库。现有 HTTPS 代理转发到本机回环 Fastify。原始请求体验签后，按 delivery ID 写入收件记录。star、fork 可直接入队，PR 和 CI 事件触发只读刷新。 |
 
-CI、私聊通知和 Webhook 用 `LARK_GITHUB_ALERTS=1` 启用。Star 轮询由仓库范围配置启用。状态变更和待发送记录在同一个 SQLite 事务里写入。发送器使用稳定的投递 UUID，重启后继续处理明确待发的记录。请求超时且发送结果无法确认时保留记录供核对，随后继续处理其余提醒。[Webhook 接入](../apps/bot/src/github-webhook.ts) · [Star 查询](../apps/bot/src/github-stars.ts) · [提醒后台](../apps/bot/src/github-alert-worker.ts) · [状态和去重](../apps/bot/src/github-alert-store.ts)
+CI、私聊通知和 Webhook 按平台用 `LARK_GITHUB_ALERTS=1` 和 `SLACK_GITHUB_ALERTS=1` 启用。Star 轮询由仓库范围配置启用。状态变更和待发送记录在同一个 SQLite 事务里写入。Lark 发送器使用稳定的投递 UUID，Slack 发送器遵守限流等待时间，重启后继续处理明确待发的记录。请求超时且发送结果无法确认时保留记录供核对，随后继续处理其余提醒。[Webhook 接入](../apps/bot/src/github-webhook.ts) · [Star 查询](../apps/bot/src/github-stars.ts) · [提醒后台](../apps/bot/src/github-alert-worker.ts) · [状态和去重](../apps/bot/src/github-alert-store.ts)
 
 ## 本地数据
 
 | 数据 | 位置与用途 |
 | --- | --- |
-| `memory.sqlite` | 由 Lark 应用和绑定账号隔离。Drizzle 保存原生会话 ID、最近使用时间、创建原因、群线程路由和群聊结果可见性标记。提醒后台用 SQLite 事务保存 CI 观测、个人通知游标、Webhook 收件和待发送记录。 |
+| `memory.sqlite` | 按平台、应用、绑定账号和 Slack 工作区隔离。Drizzle 保存原生会话 ID、最近使用时间、创建原因、群线程路由和群聊结果可见性标记。提醒后台用 SQLite 事务保存 CI 观测、个人通知游标、Webhook 收件和待发送记录。 |
 | `merge.sqlite` | 同一身份目录内的合并确认、预览快照和执行结果。 |
 | Codex 会话正文 | 由 Codex 原生会话维护。Bot 用存下的会话 ID 续接。 |
 

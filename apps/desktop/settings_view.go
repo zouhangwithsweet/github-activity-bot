@@ -27,6 +27,7 @@ type settingsSection struct {
 var settingsSections = []settingsSection{
 	{"runtime", "运行环境", "terminal", (*settingsWindow).runtimeFields},
 	{"lark", "飞书", "paperplane", (*settingsWindow).larkFields},
+	{"slack", "Slack", "number", (*settingsWindow).slackFields},
 	{"github", "GitHub", "arrow.triangle.branch", (*settingsWindow).githubFields},
 	{"alerts", "提醒", "bell", (*settingsWindow).alertFields},
 }
@@ -230,6 +231,22 @@ func (v *settingsWindow) larkFields(c *ui.Context) {
 	settingsGroup(c, "接收范围", func() {
 		settingField(c, "本人 Open ID", &v.config.OwnerOpenID, "ou_…")
 		settingField(c, "测试群 Chat ID", &v.config.TestGroupChatID, "可选，oc_…")
+	})
+	inheritNote(c)
+}
+
+func (v *settingsWindow) slackFields(c *ui.Context) {
+	settingsGroup(c, "Socket Mode", func() {
+		v.secret(c, "App Token", "SLACK_APP_TOKEN")
+		v.secret(c, "Bot Token", "SLACK_BOT_TOKEN")
+	})
+	settingsGroup(c, "接收范围", func() {
+		settingField(c, "本人成员 ID", &v.config.SlackOwnerUserID, "U… 或 W…")
+		settingField(c, "频道 ID", &v.config.SlackChannelID, "可选，留空默认只收私聊")
+	})
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		settingsButton(c, "创建 Slack 应用 ↗").Label("创建 Slack 应用").OnClick(v.createSlackApp)
+		ui.Text(c, "App Token 需勾选 connections:write。").FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
 	})
 	inheritNote(c)
 }

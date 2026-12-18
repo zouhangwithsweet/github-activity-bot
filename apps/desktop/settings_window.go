@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -208,4 +212,21 @@ func (v *settingsWindow) report(message string, err error) {
 		v.message = err.Error()
 	}
 	v.window.Invalidate()
+}
+
+func slackAppURL(workspace string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(workspace, "slack-manifest.json"))
+	var manifest bytes.Buffer
+	if err != nil || json.Compact(&manifest, data) != nil {
+		return "", errors.New("无法读取 slack-manifest.json，请检查仓库根目录。")
+	}
+	return "https://api.slack.com/apps?new_app=1&manifest_json=" + url.QueryEscape(manifest.String()), nil
+}
+
+func (v *settingsWindow) createSlackApp() {
+	link, err := slackAppURL(v.config.WorkspacePath)
+	if err == nil {
+		err = mygo.Shell.OpenExternal(link)
+	}
+	v.report("安装应用后，分别存入 xapp- 和 xoxb- 开头的令牌。", err)
 }

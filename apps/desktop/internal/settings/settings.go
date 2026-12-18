@@ -26,6 +26,8 @@ type Config struct {
 	AppID             string `json:"appID,omitempty"`
 	OwnerOpenID       string `json:"ownerOpenID,omitempty"`
 	TestGroupChatID   string `json:"testGroupChatID,omitempty"`
+	SlackOwnerUserID  string `json:"slackOwnerUserID,omitempty"`
+	SlackChannelID    string `json:"slackChannelID,omitempty"`
 	ExpectedRepos     string `json:"expectedRepos,omitempty"`
 	MergeAllowedRepos string `json:"mergeAllowedRepos,omitempty"`
 	MergeMethod       string `json:"mergeMethod,omitempty"`
@@ -45,6 +47,8 @@ type Secrets interface {
 
 var secretKeys = []string{
 	"LARK_APP_SECRET",
+	"SLACK_APP_TOKEN",
+	"SLACK_BOT_TOKEN",
 	"GH_TOKEN",
 	"GH_ORG_TOKEN",
 	"GH_MERGE_TOKEN",
@@ -205,6 +209,8 @@ func (s *Store) Environment(config Config, inherited []string) ([]string, error)
 		"LARK_APP_ID":              config.AppID,
 		"LARK_OWNER_OPEN_ID":       config.OwnerOpenID,
 		"LARK_TEST_GROUP_CHAT_ID":  config.TestGroupChatID,
+		"SLACK_OWNER_USER_ID":      config.SlackOwnerUserID,
+		"SLACK_CHANNEL_ID":         config.SlackChannelID,
 		"GH_EXPECTED_REPOS":        config.ExpectedRepos,
 		"GH_MERGE_REPOSITORIES":    config.MergeAllowedRepos,
 		"GH_MERGE_METHOD":          config.MergeMethod,
@@ -225,8 +231,10 @@ func (s *Store) Environment(config Config, inherited []string) ([]string, error)
 	switch config.Alerts {
 	case AlertsOn:
 		values["LARK_GITHUB_ALERTS"] = "1"
+		values["SLACK_GITHUB_ALERTS"] = "1"
 	case AlertsOff:
 		values["LARK_GITHUB_ALERTS"] = "0"
+		values["SLACK_GITHUB_ALERTS"] = "0"
 	}
 	for _, key := range secretKeys {
 		value, err := s.readSecret(key)

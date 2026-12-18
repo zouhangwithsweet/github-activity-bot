@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "prs": "node --env-file-if-exists=.env apps/bot/src/cli.ts",
+    "bot": "node --env-file-if-exists=.env apps/bot/src/lark.ts",
     "lark": "node --env-file-if-exists=.env apps/bot/src/lark.ts",
     "check": "pnpm --dir apps/bot run check",
     "format": "pnpm --dir apps/bot run format",

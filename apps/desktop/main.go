@@ -129,7 +129,7 @@ func (a *desktopApp) refreshTray() {
 	view := menuView{state: "Bot 未启动", startText: "启动 Bot"}
 	switch snapshot.State {
 	case bot.Starting:
-		view.state, view.canStop = "正在连接飞书…", true
+		view.state, view.canStop = "正在连接消息服务…", true
 	case bot.Running:
 		view.state, view.canStop = "Bot 运行中", true
 		if snapshot.Revision != "" {
